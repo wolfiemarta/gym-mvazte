@@ -55,6 +55,7 @@ h1{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:2px 0 0;line-heig
 .stepper{display:flex;gap:6px;flex-shrink:0}
 .stepper button{width:36px;height:36px;border-radius:50%;background:var(--card);display:grid;place-items:center;box-shadow:var(--shadow);color:var(--accent)}
 .stepper button:disabled{opacity:.35}
+.stepper .today-btn{width:auto;padding:0 13px;border-radius:18px;font-size:15px;font-weight:600}
 .stepper .i{width:16px;height:16px;stroke-width:2.4}
 
 /* week strip */
@@ -63,7 +64,7 @@ h1{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:2px 0 0;line-heig
 .week button b{font-size:17px;font-weight:600;color:var(--fg);width:34px;height:34px;display:grid;place-items:center;border-radius:50%}
 .week button.today b{color:var(--accent)}
 .week button[aria-current="true"] b{background:var(--fg);color:var(--bg)}
-.week button.fut{opacity:.45}
+.week button.fut{opacity:.6}
 .week i{width:6px;height:6px;border-radius:50%;background:transparent}
 .week i.tr{background:var(--accent)} .week i.st{background:var(--water)} .week i.no{background:var(--fill)}
 
@@ -181,7 +182,7 @@ h1{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:2px 0 0;line-heig
 .cal-g button.tr{background:var(--accent);color:var(--on-accent)}
 .cal-g button.st{background:var(--water);color:#fff}
 .cal-g button.part{background:var(--accent-soft);color:var(--accent)}
-.cal-g button.fut{opacity:.4}
+.cal-g button.fut{opacity:.55}
 .cal-g button.today{box-shadow:inset 0 0 0 2px var(--fg)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);justify-content:center;margin-top:12px}
 .legend span{display:inline-flex;align-items:center;gap:5px}
@@ -419,7 +420,7 @@ function viewDay(){
   const eyebrow = `${near}${WD[dow(k)]}, ${date.getDate()} ${MONTHS[date.getMonth()].slice(0,3)}`;
   const head = `<div class="top"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${plan ? esc(plan.name) : 'Descanso'}</h1>
       ${plan?.groups ? `<div class="groups">${esc(plan.groups)}</div>` : !plan ? `<div class="groups">Objetivo do dia: ${nf(S.goals.steps,0)} passos</div>` : ''}</div>
-    <div class="stepper"><button data-act="prev" aria-label="Dia anterior">${ic('left')}</button><button data-act="next" aria-label="Dia seguinte" ${k>=t?'disabled':''}>${ic('right')}</button></div></div>`;
+    <div class="stepper">${k!==t?`<button class="today-btn" data-act="today">Hoje</button>`:''}<button data-act="prev" aria-label="Dia anterior">${ic('left')}</button><button data-act="next" aria-label="Dia seguinte">${ic('right')}</button></div></div>`;
 
   if (!plan){
     const st = r.steps || 0, pct = Math.min(1, st / S.goals.steps), C = 2*Math.PI*48;
@@ -571,7 +572,7 @@ function viewProgress(){
       const r = dayRec(k), p = planFor(k), tr = trained(k), fut = k > t;
       const nEx = Object.values(r.ex || {}).filter(x => loggedSets(x).length).length;
       const tag = p ? (tr ? `<span class="tag tr">${nEx} exercícios</span>` : fut ? '' : '<span class="tag">Por registar</span>') : ((r.steps||0) >= S.goals.steps ? '<span class="tag rest">10k feitos</span>' : '');
-      return `<button class="row tap" data-act="goto" data-k="${k}" ${fut?'style="opacity:.5"':''}>
+      return `<button class="row tap" data-act="goto" data-k="${k}" ${fut?'style="opacity:.6"':''}>
         <span class="dname"><b>${WDS[dow(k)]}</b><span class="num">${shortDate(k)}</span></span>
         <span class="grow"><div class="t">${p ? esc(p.name) : 'Descanso'}</div><div class="s">${tag}</div></span>
         <span class="minis num"><span>${ic('steps').replace('class="i"','class="i" style="width:12px;height:12px"')} ${r.steps ? nf(r.steps,0) : '—'}</span><span>${ic('drop').replace('class="i"','class="i" style="width:12px;height:12px"')} ${r.water ?? '—'}/${S.goals.water}</span></span>${CHEV}</button>`;
@@ -580,7 +581,7 @@ function viewProgress(){
     const off = (a.getDay()+6) % 7;
     body = `<div class="card cal"><div class="cal-h">${WDL.map(x => `<span>${x}</span>`).join('')}</div><div class="cal-g">${'<span></span>'.repeat(off)}${keys.map(k => {
       const r = dayRec(k), cls = trained(k) ? 'tr' : isRestDay(k) && (r.steps||0) >= S.goals.steps ? 'st' : (r.steps || r.water) ? 'part' : '';
-      return `<button data-act="goto" data-k="${k}" class="num ${cls} ${k>t?'fut':''} ${k===t?'today':''}" ${k>t?'disabled':''} aria-label="${shortDate(k)}">${pd(k).getDate()}</button>`;
+      return `<button data-act="goto" data-k="${k}" class="num ${cls} ${k>t?'fut':''} ${k===t?'today':''}" aria-label="${shortDate(k)}">${pd(k).getDate()}</button>`;
     }).join('')}</div>
     <div class="legend"><span><i style="background:var(--accent)"></i>Treino</span><span><i style="background:var(--water)"></i>10k passos</span><span><i style="background:var(--accent-soft)"></i>Só passos ou água</span></div></div>`;
   }
@@ -595,7 +596,7 @@ function viewProgress(){
 
   return `<div class="view">
     <div class="top"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1></div>
-      <div class="stepper"><button data-act="pprev" aria-label="Anterior">${ic('left')}</button><button data-act="pnext" aria-label="Seguinte" ${canNext?'':'disabled'}>${ic('right')}</button></div></div>
+      <div class="stepper"><button data-act="pprev" aria-label="Anterior">${ic('left')}</button><button data-act="pnext" aria-label="Seguinte">${ic('right')}</button></div></div>
     <div class="seg" role="tablist">${[['week','Semana'],['month','Mês']].map(([k,l]) => `<button role="tab" data-act="prog" data-v="${k}" aria-selected="${ui.prog===k}">${l}</button>`).join('')}</div>
     <div class="sec"><div class="sec-h"><h2>Destaques</h2></div><div class="list">${ins.map(x => `<div class="ins row"><span class="dot d-${x.c}">${ic(x.i)}</span><p>${x.t}</p></div>`).join('')}</div></div>
     ${body}
@@ -756,7 +757,8 @@ document.getElementById('app').addEventListener('click', e => {
   const act = b.dataset.act, k = ui.day;
   switch (act){
     case 'prev': ui.day = addD(k,-1); render(); break;
-    case 'next': if (k < TODAY()){ ui.day = addD(k,1); render(); } break;
+    case 'next': ui.day = addD(k,1); render(); break;
+    case 'today': ui.day = TODAY(); render(); break;
     case 'pick': ui.day = b.dataset.k; render(); break;
     case 'goto': ui.day = b.dataset.k; ui.tab = 'today'; render(); window.scrollTo(0,0); break;
     case 'steps': stepsSheet(); break;
