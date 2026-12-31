@@ -154,7 +154,7 @@ h1{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:2px 0 0;line-heig
 .ins p b{font-weight:600}
 .d-gold{background:#D9A21B} .d-green{background:#2E9E6B} .d-blue{background:#2E8BEB} .d-gray{background:#8E8E93}
 
-.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--fill);border-radius:10px;padding:2px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--fill);border-radius:10px;padding:2px}
 .seg button{padding:7px 0;border-radius:8px;font-size:14px;font-weight:500}
 .seg button[aria-selected="true"]{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.12);font-weight:600}
 .stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -178,7 +178,16 @@ h1{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:2px 0 0;line-heig
 .cal-h,.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .cal-h span{font-size:11px;color:var(--muted);text-align:center;padding-bottom:6px}
 .cal-g button,.cal-g span{aspect-ratio:1;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:500}
-.cal-g button{background:var(--fill)}
+.cal-g button{background:var(--fill);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1}
+.cal-g button .i{width:13px;height:13px;stroke-width:2.2}
+.yr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mm{background:var(--card);border-radius:12px;padding:9px 9px 10px;display:flex;flex-direction:column;gap:7px;box-shadow:var(--shadow);text-align:left}
+.mh{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}
+.mh b{font-weight:600} .mh span{color:var(--accent);font-weight:700}
+.mg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.mg i{aspect-ratio:1;border-radius:2px;background:var(--fill)}
+.mg i.e{background:transparent}
+.mg i.tr{background:var(--accent)} .mg i.st{background:var(--water)} .mg i.td{box-shadow:0 0 0 1.5px var(--fg)}
 .cal-g button.tr{background:var(--accent);color:var(--on-accent)}
 .cal-g button.st{background:var(--water);color:#fff}
 .cal-g button.part{background:var(--accent-soft);color:var(--accent)}
@@ -478,15 +487,17 @@ function exCard(k, e){
 /* ===== Progress ===== */
 function periodKeys(){
   if (ui.prog === 'week'){ const s = weekStart(ui.anchor); return Array.from({length:7}, (_,i) => addD(s,i)); }
+  if (ui.prog === 'year'){ const y = pd(ui.anchor).getFullYear(), out = []; for (let k = `${y}-01-01`; k <= `${y}-12-31`; k = addD(k,1)) out.push(k); return out; }
   const d = pd(ui.anchor), n = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
   return Array.from({length:n}, (_,i) => dkey(new Date(d.getFullYear(), d.getMonth(), i+1)));
 }
 function shiftAnchor(dir){
   if (ui.prog === 'week') return addD(ui.anchor, 7*dir);
+  if (ui.prog === 'year') return `${pd(ui.anchor).getFullYear()+dir}-01-01`;
   const d = pd(ui.anchor); return dkey(new Date(d.getFullYear(), d.getMonth()+dir, 1));
 }
 function summarize(keys){
-  const t = TODAY(), past = keys.filter(k => k <= t);
+  const t = TODAY(), first = Object.keys(S.days).sort()[0] || t, past = keys.filter(k => k <= t && k >= first);
   let trainDays = 0, planned = 0, volume = 0, sets = 0, stepsSum = 0, stepsN = 0, restOk = 0, restN = 0, water = 0, waterOk = 0, waterN = 0;
   for (const k of past){
     const r = dayRec(k);
@@ -515,12 +526,15 @@ function progressNotes(keys){
   }
   return out.sort((x,y) => y.score - x.score);
 }
+const PER = {
+  week:{ unit:'semana', cur:'esta semana', other:'nesta semana', before:'na semana passada', best:'da semana' },
+  month:{ unit:'mês', cur:'este mês', other:'neste mês', before:'no mês passado', best:'do mês' },
+  year:{ unit:'ano', cur:'este ano', other:'neste ano', before:'no ano passado', best:'do ano' } };
 function insights(cur, prev){
-  const out = [], isCur = cur.keys.includes(TODAY()), unit = ui.prog === 'week' ? 'semana' : 'mês';
-  const here = isCur ? (ui.prog === 'week' ? 'esta semana' : 'este mês') : (ui.prog === 'week' ? 'nesta semana' : 'neste mês');
-  const before = ui.prog === 'week' ? 'na semana passada' : 'no mês passado';
+  const out = [], isCur = cur.keys.includes(TODAY()), L = PER[ui.prog], unit = L.unit;
+  const here = isCur ? L.cur : L.other, before = L.before;
   for (const p of progressNotes(cur.keys).slice(0,3)) out.push({ c:'gold', i:'trophy', t:p.html });
-  if (!cur.past.length) return [{ c:'gray', i:'flame', t:`Esta ${unit} ainda não começou.` }];
+  if (!cur.past.length) return [{ c:'gray', i:'flame', t:`${unit==='semana'?'Esta semana ainda não começou':unit==='mês'?'Este mês ainda não começou':'Este ano ainda não começou'}. É aqui que vais ver o progresso.` }];
   if (cur.trainDays === 0) out.push({ c:'gray', i:'dumbbell', t: isCur ? `Ainda não registaste treinos ${here}. O plano de hoje está no separador Treino.` : `Não há treinos registados ${here}.` });
   else {
     let t = `<b>${cur.trainDays} ${cur.trainDays===1?'treino':'treinos'}</b> de ${cur.planned} planeados ${here}`;
@@ -552,6 +566,19 @@ function stepsChart(keys){
   s += `<line class="goal" x1="${pl}" x2="${W-pr}" y1="${y(g)}" y2="${y(g)}"/>`;
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Passos por dia">${s}</svg>`;
 }
+function yearChart(y){
+  const W = 340, H = 150, pl = 24, pr = 6, pt = 16, pb = 20, cw = (W-pl-pr)/12, t = TODAY(), MS = 'JFMAMJJASOND';
+  const vals = Array.from({length:12}, (_,m) => { const k0 = dkey(new Date(y,m,1)); if (k0 > t) return null; let c = 0; const n = new Date(y,m+1,0).getDate(); for (let d=1; d<=n; d++) if (trained(dkey(new Date(y,m,d)))) c++; return c; });
+  const max = Math.max(8, ...vals.filter(v => v != null)), step = niceStep(max/3), top = Math.ceil(max/step)*step;
+  const yy = v => pt + (H-pt-pb)*(1 - v/top);
+  let s = '';
+  for (let v = 0; v <= top + .01; v += step) s += `<line class="grid" x1="${pl}" x2="${W-pr}" y1="${yy(v)}" y2="${yy(v)}"/><text class="ax" x="${pl-5}" y="${yy(v)+3.5}" text-anchor="end">${v}</text>`;
+  vals.forEach((v,i) => { const x = pl + i*cw + cw*.2, w = cw*.6, cx = pl + i*cw + cw/2;
+    s += `<text class="ax" x="${cx}" y="${H-5}" text-anchor="middle">${MS[i]}</text>`;
+    if (!v){ s += `<rect class="b n" x="${x}" y="${yy(0)-2}" width="${w}" height="2" rx="1"/>`; return; }
+    const h = yy(0) - yy(v); s += `<rect class="b ok" x="${x}" y="${yy(v)}" width="${w}" height="${h}" rx="3"/><text class="ax val" x="${cx}" y="${yy(v)-4}" text-anchor="middle">${v}</text>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Treinos por mês">${s}</svg>`;
+}
 function spark(name){
   const ss = sessions(name).slice(-8); if (ss.length < 2) return '';
   const v = ss.map(s => s.best.kg || 0), mn = Math.min(...v), mx = Math.max(...v), r = mx - mn || 1;
@@ -562,8 +589,8 @@ function viewProgress(){
   const keys = periodKeys(), cur = summarize(keys);
   const keep = ui.anchor; ui.anchor = shiftAnchor(-1); const prev = summarize(periodKeys()); ui.anchor = keep;
   const t = TODAY(), isCur = keys.includes(t), canNext = keys[keys.length-1] < t, a = pd(keys[0]);
-  const title = ui.prog === 'week' ? (isCur ? 'Esta semana' : `${shortDate(keys[0])} – ${shortDate(keys[6])}`) : MCAP(a.getMonth());
-  const eyebrow = ui.prog === 'week' ? `${shortDate(keys[0])} – ${shortDate(keys[6])}` : String(a.getFullYear());
+  const title = ui.prog === 'week' ? (isCur ? 'Esta semana' : `${shortDate(keys[0])} – ${shortDate(keys[6])}`) : ui.prog === 'month' ? MCAP(a.getMonth()) : String(a.getFullYear());
+  const eyebrow = ui.prog === 'week' ? `${shortDate(keys[0])} – ${shortDate(keys[6])}` : ui.prog === 'month' ? String(a.getFullYear()) : 'Visão do ano';
   const ins = insights(cur, prev);
 
   let body = '';
@@ -577,13 +604,24 @@ function viewProgress(){
         <span class="grow"><div class="t">${p ? esc(p.name) : 'Descanso'}</div><div class="s">${tag}</div></span>
         <span class="minis num"><span>${ic('steps').replace('class="i"','class="i" style="width:12px;height:12px"')} ${r.steps ? nf(r.steps,0) : '—'}</span><span>${ic('drop').replace('class="i"','class="i" style="width:12px;height:12px"')} ${r.water ?? '—'}/${S.goals.water}</span></span>${CHEV}</button>`;
     }).join('')}</div>`;
-  } else {
+  } else if (ui.prog === 'month'){
     const off = (a.getDay()+6) % 7;
-    body = `<div class="card cal"><div class="cal-h">${WDL.map(x => `<span>${x}</span>`).join('')}</div><div class="cal-g">${'<span></span>'.repeat(off)}${keys.map(k => {
-      const r = dayRec(k), cls = trained(k) ? 'tr' : isRestDay(k) && (r.steps||0) >= S.goals.steps ? 'st' : (r.steps || r.water) ? 'part' : '';
-      return `<button data-act="goto" data-k="${k}" class="num ${cls} ${k>t?'fut':''} ${k===t?'today':''}" aria-label="${shortDate(k)}">${pd(k).getDate()}</button>`;
+    body = `<div class="sec"><div class="sec-h"><h2>Dias de treino</h2><span class="meta num">${cur.trainDays} ${cur.trainDays===1?'treino':'treinos'} em ${MONTHS[a.getMonth()]}</span></div>
+    <div class="card cal"><div class="cal-h">${WDL.map(x => `<span>${x}</span>`).join('')}</div><div class="cal-g">${'<span></span>'.repeat(off)}${keys.map(k => {
+      const r = dayRec(k), tr = trained(k), cls = tr ? 'tr' : isRestDay(k) && (r.steps||0) >= S.goals.steps ? 'st' : (r.steps || r.water) ? 'part' : '';
+      return `<button data-act="goto" data-k="${k}" class="num ${cls} ${k>t?'fut':''} ${k===t?'today':''}" aria-label="${shortDate(k)}${tr?', treino':''}">${pd(k).getDate()}${tr ? ic('dumbbell') : cls==='st' ? ic('steps') : ''}</button>`;
     }).join('')}</div>
-    <div class="legend"><span><i style="background:var(--accent)"></i>Treino</span><span><i style="background:var(--water)"></i>10k passos</span><span><i style="background:var(--accent-soft)"></i>Só passos ou água</span></div></div>`;
+    <div class="legend"><span><i style="background:var(--accent)"></i>Treino</span><span><i style="background:var(--water)"></i>10k passos</span><span><i style="background:var(--accent-soft)"></i>Só passos ou água</span></div></div></div>`;
+  } else {
+    const y = a.getFullYear();
+    body = `<div class="sec"><div class="sec-h"><h2>Dias de treino</h2><span class="meta num">${cur.trainDays} treinos em ${y}</span></div><div class="yr">${Array.from({length:12}, (_,m) => {
+      const n = new Date(y, m+1, 0).getDate(), off = (new Date(y, m, 1).getDay()+6) % 7;
+      let cnt = 0, cells = '<i class="e"></i>'.repeat(off);
+      for (let d = 1; d <= n; d++){ const k = dkey(new Date(y, m, d)), r = dayRec(k), tr = trained(k); if (tr) cnt++;
+        cells += `<i class="${tr ? 'tr' : isRestDay(k) && (r.steps||0) >= S.goals.steps ? 'st' : ''} ${k===t?'td':''}"></i>`; }
+      return `<button class="mm tap" data-act="gomonth" data-k="${dkey(new Date(y, m, 1))}"><span class="mh"><b>${MCAP(m).slice(0,3)}</b><span class="num">${cnt || ''}</span></span><span class="mg">${cells}</span></button>`;
+    }).join('')}</div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>Treino</span><span><i style="background:var(--water)"></i>10k passos</span></div></div>`;
   }
 
   // exercises done in period
@@ -591,24 +629,25 @@ function viewProgress(){
   for (const k of keys) for (const r of Object.values(dayRec(k).ex || {})) if (loggedSets(r).length && !seen.has(norm(r.name))){ seen.add(norm(r.name)); exNames.push(r.name); }
   const exRows = exNames.map(n => {
     const best = allTimeBest(n), inP = sessions(n, addD(keys[keys.length-1],1), keys[0]); let top = null; for (const s of inP) if (better(s.best, top)) top = s.best;
-    return `<button class="row tap" data-act="exinfo" data-name="${esc(n)}"><span class="grow"><div class="t">${esc(n)}</div><div class="s num">Melhor ${ui.prog==='week'?'da semana':'do mês'}: ${fmtSet(top)}${best && better(best, top) ? ` · recorde ${fmtSet(best)}` : ''}</div></span>${spark(n)}${CHEV}</button>`;
+    return `<button class="row tap" data-act="exinfo" data-name="${esc(n)}"><span class="grow"><div class="t">${esc(n)}</div><div class="s num">Melhor ${PER[ui.prog].best}: ${fmtSet(top)}${best && better(best, top) ? ` · recorde ${fmtSet(best)}` : ''}</div></span>${spark(n)}${CHEV}</button>`;
   }).join('');
 
   return `<div class="view">
     <div class="top"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1></div>
       <div class="stepper"><button data-act="pprev" aria-label="Anterior">${ic('left')}</button><button data-act="pnext" aria-label="Seguinte">${ic('right')}</button></div></div>
-    <div class="seg" role="tablist">${[['week','Semana'],['month','Mês']].map(([k,l]) => `<button role="tab" data-act="prog" data-v="${k}" aria-selected="${ui.prog===k}">${l}</button>`).join('')}</div>
-    <div class="sec"><div class="sec-h"><h2>Destaques</h2></div><div class="list">${ins.map(x => `<div class="ins row"><span class="dot d-${x.c}">${ic(x.i)}</span><p>${x.t}</p></div>`).join('')}</div></div>
+    <div class="seg" role="tablist">${[['week','Semana'],['month','Mês'],['year','Ano']].map(([k,l]) => `<button role="tab" data-act="prog" data-v="${k}" aria-selected="${ui.prog===k}">${l}</button>`).join('')}</div>
     ${body}
+    <div class="sec"><div class="sec-h"><h2>Destaques</h2></div><div class="list">${ins.map(x => `<div class="ins row"><span class="dot d-${x.c}">${ic(x.i)}</span><p>${x.t}</p></div>`).join('')}</div></div>
     <div class="stats">
       <div class="stat"><span class="k">Treinos</span><span class="n num">${cur.trainDays}<small> / ${cur.planned}</small></span></div>
       <div class="stat"><span class="k">Carga total</span><span class="n num">${cur.volume >= 1000 ? nf(cur.volume/1000,1)+'<small> t</small>' : nf(cur.volume,0)+'<small> kg</small>'}</span></div>
       <div class="stat"><span class="k">Passos por dia</span><span class="n num">${cur.stepsN ? nf(cur.stepsAvg,0) : '—'}</span></div>
       <div class="stat"><span class="k">Água por dia</span><span class="n num">${cur.waterN ? nf(cur.waterAvg) : '—'}<small> / ${S.goals.water} copos</small></span></div>
     </div>
-    <div class="sec"><div class="sec-h"><h2>Passos por dia</h2><span class="meta">tracejado = ${nf(S.goals.steps/1000,0)}k</span></div><div class="card chart">${stepsChart(keys)}</div></div>
+    ${ui.prog === 'year' ? `<div class="sec"><div class="sec-h"><h2>Treinos por mês</h2></div><div class="card chart">${yearChart(a.getFullYear())}</div></div>`
+      : `<div class="sec"><div class="sec-h"><h2>Passos por dia</h2><span class="meta">tracejado = ${nf(S.goals.steps/1000,0)}k</span></div><div class="card chart">${stepsChart(keys)}</div></div>`}
     <div class="sec"><div class="sec-h"><h2>Exercícios</h2><span class="meta">toca para ver o histórico</span></div>
-      <div class="list">${exRows || `<div class="empty">Sem exercícios registados ${ui.prog==='week'?'nesta semana':'neste mês'}.</div>`}</div></div>
+      <div class="list">${exRows || `<div class="empty">Sem exercícios registados ${PER[ui.prog].other}.</div>`}</div></div>
   </div>`;
 }
 
@@ -768,6 +807,7 @@ document.getElementById('app').addEventListener('click', e => {
     case 'repeat': { const e = planFor(k).ex.find(x => x.id === b.dataset.ex), prev = sessions(e.name, k).pop(); if (!prev) break; const rec = exRec(k, e.id); rec.sets = prev.sets.map(s => ({ kg:s.kg, reps:s.reps })); rec.n = Math.max(e.sets, rec.sets.length); save(); render(); toast('Copiado da última vez. Ajusta o que mudou.'); break; }
     case 'exinfo': exSheet(b.dataset.name); break;
     case 'prog': ui.prog = b.dataset.v; ui.anchor = TODAY(); render(); break;
+    case 'gomonth': ui.prog = 'month'; ui.anchor = b.dataset.k; render(); window.scrollTo(0,0); break;
     case 'pprev': ui.anchor = shiftAnchor(-1); render(); break;
     case 'pnext': ui.anchor = shiftAnchor(1); render(); break;
     case 'addex': { const p = S.plan[b.dataset.day]; const n = { id:uid(), name:'Novo exercício', sets:3 }; p.ex.push(n); save(); render(); const inp = document.getElementById('en-'+n.id); if (inp){ inp.focus(); inp.select(); } break; }
