@@ -321,15 +321,17 @@ const norm = s => String(s).trim().toLowerCase();
 /* ===== Default plan (editable in Ajustes) ===== */
 const ex = (name, sets=3) => ({ id:uid(), name, sets });
 function defaultPlan(){
-  return {
-    1:{ name:'Costas e bíceps', ex:[ex('Puxada frontal',4), ex('Remada sentada',4), ex('Remada curvada com barra'), ex('Pullover na polia'), ex('Curl com barra'), ex('Curl martelo')] },
-    2:{ name:'Peito, tríceps e ombros', ex:[ex('Supino plano',4), ex('Supino inclinado com halteres'), ex('Peck deck'), ex('Press de ombros com halteres'), ex('Elevações laterais'), ex('Tríceps na polia'), ex('Tríceps francês')] },
-    3:{ name:'Pernas e abdominal', ex:[ex('Agachamento',4), ex('Leg press',4), ex('Extensão de pernas'), ex('Curl femoral'), ex('Gémeos em pé'), ex('Abdominal na máquina')] },
-    4:{ name:'Superiores', groups:'Costas, peito, ombros, bíceps e tríceps', ex:[ex('Puxada frontal'), ex('Supino plano'), ex('Press militar'), ex('Remada com halter'), ex('Curl com halteres'), ex('Tríceps na polia')] },
-    5:{ name:'Inferiores', groups:'Pernas e abdominais', ex:[ex('Agachamento'), ex('Peso morto romeno'), ex('Hip thrust'), ex('Agachamento búlgaro'), ex('Gémeos sentado'), ex('Abdominal na polia')] },
-  };
+  return {"1": {"name": "Costas e bíceps", "ex": [{"id": "ddyu5pp", "name": "Elevações Argolas", "sets": 4}, {"id": "c8vtp6u", "name": "Remada Argolas", "sets": 4}, {"id": "9c3pp0e", "name": "Remada Alta", "sets": 3}, {"id": "5io8uuf", "name": "Lat Pull Down", "sets": 3}, {"id": "tcps8b0", "name": "Bicep Curl Cabos", "sets": 4}, {"id": "epqcwd3", "name": "Bicep Curl Cabos Unilateral", "sets": 4}]}, "2": {"name": "Peito, tríceps e ombros", "ex": [{"id": "2iledi9", "name": "Peito Inclinado", "sets": 3}, {"id": "rrnxwhm", "name": "Peito Aberturas", "sets": 3}, {"id": "gxxuhii", "name": "Peito Declinado", "sets": 3}, {"id": "icn78m4", "name": "Flexões Kettelbell", "sets": 3}, {"id": "fbceti4", "name": "Fundos", "sets": 4}, {"id": "rd21uo8", "name": "Tríceps Cabos", "sets": 4}, {"id": "r247bxj", "name": "Ombros Aberturas", "sets": 4}, {"id": "n31twcf", "name": "Military Press", "sets": 4}]}, "3": {"name": "Pernas e abdominal", "ex": [{"id": "84o4iv2", "name": "Agachamento", "sets": 4}, {"id": "m81qb5g", "name": "Leg press", "sets": 4}, {"id": "iyw7pcf", "name": "Leg curl", "sets": 3}, {"id": "jeo3tnk", "name": "Abductors", "sets": 3}, {"id": "id9gx12", "name": "Prancha", "sets": 3}, {"id": "9rkq8w4", "name": "Abdominal na barra", "sets": 3}, {"id": "kqr61gx", "name": "Abdominal Kettelbell", "sets": 3}]}, "4": {"name": "Superiores", "groups": "Costas, peito, ombros, bíceps e tríceps", "ex": [{"id": "nym67kh", "name": "Elevações Argolas", "sets": 4}, {"id": "kbgpo3n", "name": "Remada Argolas", "sets": 4}, {"id": "ec36hmo", "name": "Peito Inclinado", "sets": 4}, {"id": "p6jcfum", "name": "Peito Aberturas", "sets": 4}, {"id": "uk42o0a", "name": "Military Press", "sets": 4}, {"id": "skh3403", "name": "Ombros Abertura", "sets": 4}, {"id": "7evcq5r", "name": "Bicep Curl Cabos", "sets": 4}, {"id": "728bhay", "name": "Fundos", "sets": 4}]}, "5": {"name": "Inferiores", "groups": "Pernas e abdominais", "ex": [{"id": "y0rv0a4", "name": "Agachamento", "sets": 3}, {"id": "ggyyeki", "name": "Leg Press", "sets": 3}, {"id": "m8db3ji", "name": "Leg Curl", "sets": 3}, {"id": "flw0zxy", "name": "Abductors", "sets": 3}, {"id": "y2ge03l", "name": "Prancha", "sets": 3}, {"id": "1ishg7l", "name": "Abdominal na barra", "sets": 3}, {"id": "2cq437w", "name": "Abdominal Kettelbell", "sets": 3}]}};
 }
-function freshState(){ return { v:1, savedAt:0, goals:{ steps:10000, water:9 }, plan:defaultPlan(), days:{} }; }
+const PLAN_VERSION = 2;
+function freshState(){ return { v:1, planV:PLAN_VERSION, savedAt:0, goals:{ steps:10000, water:9 }, plan:defaultPlan(), days:{} }; }
+/* a device still on the first example list (nothing lifted yet) gets the real exercises */
+function upgradePlan(x){
+  if (!x || (x.planV||1) >= PLAN_VERSION) return x;
+  const lifted = Object.values(x.days||{}).some(d => Object.values(d.ex||{}).some(r => (r.sets||[]).some(st => st && st.reps > 0)));
+  if (!lifted) x.plan = defaultPlan();
+  x.planV = PLAN_VERSION; return x;
+}
 let S = freshState();
 let ui = { tab:'today', day:TODAY(), prog:'week', anchor:TODAY() };
 
@@ -382,7 +384,7 @@ async function connectCloud(){
     const snap = await ref.get();
     cloud = ref;
     let remote = null; if (snap.exists){ try { remote = JSON.parse(snap.data().json); } catch(e){} }
-    if (valid(remote) && (remote.savedAt||0) > (S.savedAt||0)){ S = remote; lsWrite(); if (!editing()) render(); }
+    if (valid(remote) && (remote.savedAt||0) > (S.savedAt||0)){ S = upgradePlan(remote); lsWrite(); if (!editing()) render(); }
     else if (S.savedAt) save();
   } catch(e){ cloud = null; }
 }
@@ -833,7 +835,7 @@ function importSheet(){
     <textarea class="code" id="bkin" placeholder="Cola aqui o texto do backup" aria-label="Texto do backup"></textarea><div class="foot" id="bkerr">Isto substitui os dados atuais.</div>`, root => {
     root.querySelector('[data-s=cancel]').onclick = closeSheet;
     root.querySelector('[data-s=ok]').onclick = () => {
-      try { const x = JSON.parse(root.querySelector('#bkin').value); if (!valid(x)) throw 0; S = x; save(); closeSheet(); render(); toast('Backup restaurado'); }
+      try { const x = JSON.parse(root.querySelector('#bkin').value); if (!valid(x)) throw 0; S = x; S.planV = PLAN_VERSION; save(); closeSheet(); render(); toast('Backup restaurado'); }
       catch(err){ const er = root.querySelector('#bkerr'); er.textContent = 'Esse texto não é um backup válido. Copia-o outra vez em Copiar backup.'; er.style.color = 'var(--danger)'; }
     };
   });
@@ -848,7 +850,7 @@ function resetSheet(){
 }
 
 /* ===== Boot ===== */
-const local = lsRead(); if (valid(local)) S = local;
+const local = lsRead(); if (valid(local)) S = upgradePlan(local);
 render();
 connectCloud();
 }
